@@ -1,0 +1,161 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>ADB 设备投屏</title>
+    <link rel="stylesheet" href="/style.css" />
+  </head>
+  <body>
+    <header class="topbar">
+      <div class="brand">
+        <span class="dot" id="adbDot"></span>
+        <h1>ADB 设备投屏</h1>
+      </div>
+      <div class="badges" id="badges"></div>
+      <button id="refreshBtn" class="ghost" title="重新读取 adb devices">刷新设备</button>
+    </header>
+
+    <main class="layout">
+      <aside class="panel devices">
+        <h2>设备 <span id="deviceCount" class="count">0</span></h2>
+        <ul id="deviceList" class="device-list"></ul>
+        <p class="hint">
+          先把手机用 USB 连好并允许「USB 调试」，或用
+          <code>adb connect IP:5555</code> 无线连接。
+        </p>
+        <div class="gesture-hint">
+          <b>手势</b>
+          <span><i>单击</i> 点击</span>
+          <span><i>按住 0.7s</i> 长按</span>
+          <span><i>按住拖动</i> 拖拽（实时跟手）</span>
+          <span><i>快速划过</i> 滑动</span>
+          <span><i>滚轮</i> 上下滚动</span>
+        </div>
+      </aside>
+
+      <section class="stage">
+        <div class="toolbar">
+          <div class="group">
+            <button data-key="back" title="返回">◀ 返回</button>
+            <button data-key="home" title="回到桌面">● 桌面</button>
+            <button data-key="recents" title="多任务">■ 多任务</button>
+            <button data-key="power" title="电源键">⏻ 电源</button>
+            <button data-key="wake" title="唤醒屏幕">☀ 唤醒</button>
+          </div>
+          <div class="group">
+            <label class="field">
+              模式
+              <select id="modeSelect">
+                <option value="video" selected>流畅（视频）</option>
+                <option value="frames">兼容（截图）</option>
+              </select>
+            </label>
+            <label class="field">
+              清晰度
+              <select id="widthSelect">
+                <option value="480">流畅 480</option>
+                <option value="720">标准 720</option>
+                <option value="1080" selected>高清 1080</option>
+                <option value="1440">原画 1440</option>
+              </select>
+            </label>
+            <label class="field">
+              帧率
+              <select id="fpsSelect">
+                <option value="8">8 fps</option>
+                <option value="15">15 fps</option>
+                <option value="24">24 fps</option>
+                <option value="30">30 fps</option>
+                <option value="60" selected>60 fps</option>
+                <option value="90">90 fps</option>
+                <option value="120">120 fps</option>
+              </select>
+            </label>
+            <label class="field checkbox">
+              <input type="checkbox" id="keyPassthrough" />
+              键盘透传
+            </label>
+            <label class="field checkbox" id="inspectToggle" title="仅在选中「控件树」标签时生效">
+              <input type="checkbox" id="inspectOnTap" checked />
+              点击看属性
+            </label>
+          </div>
+        </div>
+
+        <div class="screen-wrap" id="screenWrap">
+          <div class="screen-stack">
+            <canvas id="screen"></canvas>
+            <canvas id="overlay"></canvas>
+          </div>
+          <div class="placeholder" id="placeholder">选择左侧设备开始投屏</div>
+          <div class="inspector hidden" id="inspector">
+            <div class="inspector-head">
+              <span id="inspectorTitle">控件属性</span>
+              <span class="inspector-actions">
+                <button id="inspectorCopy" class="ghost small" title="复制属性 JSON">复制</button>
+                <button id="inspectorClose" class="ghost small" title="关闭">×</button>
+              </span>
+            </div>
+            <div class="inspector-body" id="inspectorBody"></div>
+          </div>
+        </div>
+
+        <div class="statusbar" id="status">等待连接…</div>
+      </section>
+
+      <aside class="panel side">
+        <h2>文本输入</h2>
+        <textarea id="textInput" rows="3" placeholder="输入要发送到设备的文本（中文需设备安装 ADBKeyboard）"></textarea>
+        <div class="row">
+          <button id="sendTextBtn" class="primary">发送文本</button>
+          <label class="field checkbox">
+            <input type="checkbox" id="clearAfterSend" checked />
+            发完清空
+          </label>
+        </div>
+
+        <div class="log-head">
+          <div class="log-tabs">
+            <button class="log-tab active" data-log="ops">
+              操作日志<span class="tab-count" id="opsCount" hidden>0</span>
+            </button>
+            <button class="log-tab" data-log="app">
+              应用日志<span class="tab-count" id="appCount" hidden>0</span>
+            </button>
+            <button class="log-tab" data-log="tree">
+              控件树<span class="tab-count" id="treeCount" hidden>0</span>
+            </button>
+          </div>
+          <button id="clearLogs" class="ghost small" title="清空当前标签页">清空</button>
+        </div>
+        <div class="log" id="logOps"></div>
+        <div class="log hidden" id="logApp"></div>
+        <div class="tree-pane hidden" id="treePane">
+          <div class="tree-tools">
+            <input id="treeFilter" type="text" placeholder="过滤 text / id / class" />
+            <label class="field checkbox">
+              <input type="checkbox" id="treeOnlyClickable" />
+              只看可点
+            </label>
+            <label class="field checkbox" title="在画面上叠加所有控件的边框（类似 uiautomatorviewer）">
+              <input type="checkbox" id="treeShowBoxes" checked />
+              显示边框
+            </label>
+            <span id="treeMeta" class="tree-meta">未订阅</span>
+            <button id="treeRefresh" class="ghost small" title="立即抓取一次">刷新</button>
+            <button id="treeExpandAll" class="ghost small" title="展开/折叠全部">展开</button>
+          </div>
+          <div class="tree-hint" id="treeHint">
+            浏览模式：点击画面（或右侧节点）只查看控件属性，<b>不会操作设备</b>
+          </div>
+          <div class="tree-coord" id="treeCoord"></div>
+          <div class="tree-list" id="treeList"></div>
+          <div class="tree-detail hidden" id="treeDetail"></div>
+        </div>
+      </aside>
+    </main>
+
+    <script type="module" src="/app.js"></script>
+  </body>
+</html>

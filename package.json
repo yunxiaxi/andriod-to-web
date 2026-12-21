@@ -1,0 +1,18 @@
+{
+  "name": "adb-web-mirror",
+  "version": "1.1.0",
+  "private": true,
+  "type": "module",
+  "description": "零依赖 ADB 设备投屏：H.264 实时画面、输入注入、控件树与点选查看",
+  "main": "server/index.js",
+  "scripts": {
+    "start": "node server/index.js",
+    "test": "node tests/run-all.mjs all",
+    "test:unit": "node tests/run-all.mjs unit",
+    "test:e2e": "node tests/run-all.mjs e2e",
+    "test:ui": "node tests/run-all.mjs ui"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}
